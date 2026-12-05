@@ -103,6 +103,22 @@ function dersGecerli(PDO $db, $kullaniciId, $dersId)
     return $s->fetchColumn() > 0;
 }
 
+// Ödev öncelikleri (veritabanında 1, 2, 3 olarak saklanır)
+const ONCELIKLER = [1 => 'Yüksek', 2 => 'Normal', 3 => 'Düşük'];
+
+// Yüksek ve düşük öncelik için etiket; normal öncelik kalabalık olmasın diye gösterilmez
+function oncelikRozeti($oncelik)
+{
+    $oncelik = (int)$oncelik;
+    if ($oncelik === 1) {
+        return '<span class="oncelik oncelik-yuksek" title="Yüksek öncelik">! Yüksek</span>';
+    }
+    if ($oncelik === 3) {
+        return '<span class="oncelik oncelik-dusuk" title="Düşük öncelik">Düşük</span>';
+    }
+    return '';
+}
+
 // Y-m-d biçiminde geçerli bir tarih mi?
 function tarihGecerli($t)
 {

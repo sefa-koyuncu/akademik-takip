@@ -10,6 +10,7 @@ $sonDonem = $donemler[0] ?? null;
 
 $ano  = $sonDonem ? donemOrtalamasi($kayitlar, $sonDonem) : null;
 $agno = genelOrtalama($kayitlar);
+$gecmis = donemGecmisi($kayitlar);
 
 $donemKayitlari = array_filter($kayitlar, function ($k) use ($sonDonem) { return $k['donem'] === $sonDonem; });
 $dcDersler = array_filter($donemKayitlari, function ($k) { return $k['harf'] === 'DC'; });
@@ -35,7 +36,7 @@ $s = $db->prepare(
     'SELECT o.*, d.ders_kodu, DATEDIFF(o.teslim_tarihi, CURDATE()) AS kalan
      FROM odevler o LEFT JOIN dersler d ON d.id = o.ders_id
      WHERE o.kullanici_id = ? AND o.tamamlandi = 0
-     ORDER BY o.teslim_tarihi LIMIT 6'
+     ORDER BY o.teslim_tarihi, o.oncelik LIMIT 6'
 );
 $s->execute([$kid]);
 $odevler = $s->fetchAll();
@@ -99,11 +100,21 @@ require 'header.php';
     </div>
 <?php endif; ?>
 
+<section class="kart">
+    <div class="kart-baslik"><h2>Akademik performans</h2><a href="notlar.php">Notlar</a></div>
+    <?php if (!$gecmis): ?>
+        <p class="bos">Notu kesinleşen ders olunca dönemlere göre ortalama grafiği burada görünecek.
+            <a href="notlar.php">Not gir →</a></p>
+    <?php else: ?>
+        <?php require 'grafik.php'; ?>
+    <?php endif; ?>
+</section>
+
 <div class="izgara">
     <section class="kart">
         <div class="kart-baslik"><h2>Finalden kaç almalıyım?</h2><a href="notlar.php">Tümü</a></div>
         <?php if (!$hedefler): ?>
-            <p class="bos">Finali bekleyen ders yok.</p>
+            <p class="bos">Finali bekleyen ders yok.<?php if (!$kayitlar): ?> <a href="dersler.php">Ders ekle →</a><?php endif; ?></p>
         <?php else: ?>
             <ul class="liste">
                 <?php foreach ($hedefler as $h): ?>
@@ -125,7 +136,7 @@ require 'header.php';
     <section class="kart">
         <div class="kart-baslik"><h2>Yaklaşan sınavlar</h2><a href="sinavlar.php">Tümü</a></div>
         <?php if (!$sinavlar): ?>
-            <p class="bos">Yaklaşan sınav yok.</p>
+            <p class="bos">Yaklaşan sınav yok. <a href="sinavlar.php">Sınav ekle →</a></p>
         <?php else: ?>
             <ul class="liste">
                 <?php foreach ($sinavlar as $sv): ?>
@@ -142,11 +153,12 @@ require 'header.php';
     <section class="kart">
         <div class="kart-baslik"><h2>Bekleyen ödevler</h2><a href="odevler.php">Tümü</a></div>
         <?php if (!$odevler): ?>
-            <p class="bos">Bekleyen ödev yok.</p>
+            <p class="bos">Bekleyen ödev yok. <a href="odevler.php">Ödev ekle →</a></p>
         <?php else: ?>
             <ul class="liste">
                 <?php foreach ($odevler as $o): ?>
                     <li class="<?= $o['kalan'] < 0 ? 'gecikmis' : ($o['kalan'] <= 2 ? 'acil' : '') ?>">
+                        <?= oncelikRozeti($o['oncelik']) ?>
                         <strong><?= e($o['baslik']) ?></strong>
                         <?php if ($o['ders_kodu']): ?><span class="soluk"><?= e($o['ders_kodu']) ?></span><?php endif; ?>
                         <span class="rozet"><?= kalanYazi($o['kalan']) ?></span>
@@ -159,7 +171,7 @@ require 'header.php';
     <section class="kart">
         <div class="kart-baslik"><h2>Bugünkü çalışma planı</h2><a href="plan.php">Tümü</a></div>
         <?php if (!$bugunPlan): ?>
-            <p class="bos">Bugün için plan yok.</p>
+            <p class="bos">Bugün için plan yok. <a href="plan.php">Plan ekle →</a></p>
         <?php else: ?>
             <ul class="liste">
                 <?php foreach ($bugunPlan as $p): ?>

@@ -86,7 +86,61 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     notHesaplayici();
+    grafikIpucu();
 });
+
+// Performans grafiği: dönemin üzerine gelince dikey çizgi ve değerleri gösterir
+function grafikIpucu() {
+    var grafik = document.querySelector('[data-grafik]');
+    if (!grafik) {
+        return;
+    }
+    var svg = grafik.querySelector('svg');
+    var alan = grafik.querySelector('.grafik-alan');
+    var cizgi = grafik.querySelector('[data-artiimleci]');
+    var ipucu = grafik.querySelector('[data-grafik-ipucu]');
+    var genislik = svg.viewBox.baseVal.width;
+
+    function goster(rect) {
+        var x = parseFloat(rect.getAttribute('data-x'));
+        cizgi.setAttribute('x1', x);
+        cizgi.setAttribute('x2', x);
+        cizgi.removeAttribute('hidden');
+
+        ipucu.innerHTML = '';
+        var baslik = document.createElement('strong');
+        baslik.textContent = rect.getAttribute('data-donem');
+        ipucu.appendChild(baslik);
+        [['seri-ano', 'ANO', 'data-ano'], ['seri-agno kesikli', 'AGNO', 'data-agno']].forEach(function (s) {
+            var satir = document.createElement('div');
+            satir.className = 'ipucu-satir';
+            satir.innerHTML = '<i class="cizgi-ornek ' + s[0] + '"></i>';
+            satir.appendChild(document.createTextNode(s[1] + ': ' + rect.getAttribute(s[2])));
+            ipucu.appendChild(satir);
+        });
+        ipucu.hidden = false;
+
+        // İpucunu noktanın yanına yerleştir, kenardan taşarsa diğer tarafa al
+        var oran = alan.clientWidth / genislik;
+        var px = x * oran;
+        var sol = px + 12;
+        if (sol + ipucu.offsetWidth > alan.clientWidth) {
+            sol = px - ipucu.offsetWidth - 12;
+        }
+        ipucu.style.left = Math.max(0, sol) + 'px';
+    }
+
+    function gizle() {
+        cizgi.setAttribute('hidden', '');
+        ipucu.hidden = true;
+    }
+
+    grafik.querySelectorAll('.isabet').forEach(function (rect) {
+        rect.addEventListener('mouseenter', function () { goster(rect); });
+        rect.addEventListener('click', function () { goster(rect); }); // dokunmatik ekranlar için
+    });
+    svg.addEventListener('mouseleave', gizle);
+}
 
 // Notlar sayfası: başarı notu, harf notu, finalden gereken not ve tahmini ortalamaları canlı hesaplar
 function notHesaplayici() {

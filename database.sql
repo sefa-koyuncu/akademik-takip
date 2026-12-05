@@ -54,6 +54,7 @@ CREATE TABLE odevler (
   baslik         VARCHAR(150) NOT NULL,
   aciklama       TEXT NULL,
   teslim_tarihi  DATE NOT NULL,
+  oncelik        TINYINT NOT NULL DEFAULT 2,     -- 1: Yüksek, 2: Normal, 3: Düşük
   tamamlandi     TINYINT(1) NOT NULL DEFAULT 0,
   FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE,
   FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE SET NULL

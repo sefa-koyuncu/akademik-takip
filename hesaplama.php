@@ -202,6 +202,26 @@ function genelOrtalama(array $kayitlar)
     return agirlikliOrtalama(array_values($sonNotlar));
 }
 
+// Grafik için her dönemin ANO'su ve o döneme kadarki AGNO (eskiden yeniye sıralı)
+function donemGecmisi(array $kayitlar)
+{
+    $donemler = array_unique(array_column($kayitlar, 'donem'));
+    usort($donemler, function ($a, $b) { return donemAnahtari($a) - donemAnahtari($b); });
+    $gecmis = [];
+    foreach ($donemler as $donem) {
+        $ano = donemOrtalamasi($kayitlar, $donem);
+        if ($ano === null) {
+            continue; // Notu kesinleşmiş dersi olmayan dönem grafiğe girmez
+        }
+        $anahtar = donemAnahtari($donem);
+        $oncekiler = array_filter($kayitlar, function ($k) use ($anahtar) {
+            return donemAnahtari($k['donem']) <= $anahtar;
+        });
+        $gecmis[] = ['donem' => $donem, 'ano' => $ano, 'agno' => genelOrtalama($oncekiler)];
+    }
+    return $gecmis;
+}
+
 function notGoster($deger)
 {
     if ($deger === null) {

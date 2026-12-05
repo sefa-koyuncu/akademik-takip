@@ -13,14 +13,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $aciklama = trim($_POST['aciklama'] ?? '');
         $tarih    = $_POST['teslim_tarihi'] ?? '';
         $dersId   = (int)($_POST['ders_id'] ?? 0);
+        $oncelik  = (int)($_POST['oncelik'] ?? 2);
         if ($dersId && !dersGecerli($db, $kid, $dersId)) {
             $dersId = 0;
+        }
+        if (!isset(ONCELIKLER[$oncelik])) {
+            $oncelik = 2;
         }
         if ($baslik === '' || !tarihGecerli($tarih)) {
             mesaj('Başlık ve geçerli bir teslim tarihi girin.', 'hata');
         } else {
-            $db->prepare('INSERT INTO odevler (kullanici_id, ders_id, baslik, aciklama, teslim_tarihi) VALUES (?, ?, ?, ?, ?)')
-               ->execute([$kid, $dersId ?: null, $baslik, $aciklama ?: null, $tarih]);
+            $db->prepare('INSERT INTO odevler (kullanici_id, ders_id, baslik, aciklama, teslim_tarihi, oncelik) VALUES (?, ?, ?, ?, ?, ?)')
+               ->execute([$kid, $dersId ?: null, $baslik, $aciklama ?: null, $tarih, $oncelik]);
             mesaj('Ödev eklendi.');
         }
     } elseif ($islem === 'durum') {
@@ -36,7 +40,7 @@ $s = $db->prepare(
     'SELECT o.*, d.ders_kodu, DATEDIFF(o.teslim_tarihi, CURDATE()) AS kalan
      FROM odevler o LEFT JOIN dersler d ON d.id = o.ders_id
      WHERE o.kullanici_id = ?
-     ORDER BY o.tamamlandi, o.teslim_tarihi'
+     ORDER BY o.tamamlandi, o.teslim_tarihi, o.oncelik'
 );
 $s->execute([$kid]);
 $odevler = $s->fetchAll();
@@ -66,6 +70,13 @@ require 'header.php';
         <label>Teslim tarihi
             <input type="date" name="teslim_tarihi" required value="<?= date('Y-m-d', strtotime('+7 days')) ?>">
         </label>
+        <label>Öncelik
+            <select name="oncelik">
+                <?php foreach (ONCELIKLER as $deger => $ad): ?>
+                    <option value="<?= $deger ?>" <?= $deger === 2 ? 'selected' : '' ?>><?= e($ad) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
         <label class="tam">Açıklama
             <textarea name="aciklama" rows="2"></textarea>
         </label>
@@ -93,11 +104,22 @@ require 'header.php';
                         <button type="submit" class="onay-kutusu" title="Tamamlandı olarak işaretle"><?= $o['tamamlandi'] ? '✓' : '' ?></button>
                     </form>
                     <div class="gorev-metin">
+                        <?= oncelikRozeti($o['oncelik']) ?>
                         <strong><?= e($o['baslik']) ?></strong>
                         <?php if ($o['ders_kodu']): ?><span class="soluk"><?= e($o['ders_kodu']) ?></span><?php endif; ?>
                         <?php if ($o['aciklama']): ?><div class="soluk"><?= nl2br(e($o['aciklama'])) ?></div><?php endif; ?>
                     </div>
-                    <span class="rozet"><?= date('d.m.Y', strtotime($o['teslim_tarihi'])) ?></span>
+                    <span class="rozet" title="<?= date('d.m.Y', strtotime($o['teslim_tarihi'])) ?>">
+                        <?php if ($o['tamamlandi']): ?>
+                            <?= date('d.m.Y', strtotime($o['teslim_tarihi'])) ?>
+                        <?php elseif ($o['kalan'] < 0): ?>
+                            <?= abs($o['kalan']) ?> gün gecikti
+                        <?php elseif ($o['kalan'] == 0): ?>
+                            Bugün
+                        <?php else: ?>
+                            <?= $o['kalan'] ?> gün kaldı
+                        <?php endif; ?>
+                    </span>
                     <form method="post" data-onay="Bu ödev silinsin mi?">
                         <?= csrfAlan() ?>
                         <input type="hidden" name="islem" value="sil">

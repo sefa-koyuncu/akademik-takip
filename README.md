@@ -12,7 +12,9 @@
 - **Finalden kaç almalıyım?** Vize ve ödev notuna göre her harf notu için finalden alınması gereken en düşük not gösterilir.
 - **Tahmini ortalama:** Beklenen final notları girilerek dönem ortalamasının (ANO) ve genel ortalamanın (AGNO) nasıl değişeceği görülür.
 - **DC uyarısı:** Dönem ortalaması 2,50'nin altındaysa DC alınan dersin tekrar edileceği konusunda uyarı verilir.
-- **Ödevler:** Teslim tarihli ödev ve görev takibi, tamamlandı işaretleme.
+- **Akademik performans grafiği:** Panelde dönemlere göre ANO ve AGNO değişimi. Üzerine gelince değerler görünür, tablo olarak da açılabilir.
+- **Ödevler:** Teslim tarihli ödev ve görev takibi, yüksek/normal/düşük öncelik, kalan ve geciken gün sayısı, tamamlandı işaretleme.
+- **Açık / koyu tema:** Üst menüden değiştirilebilir, tercih hatırlanır.
 - **Sınav takvimi:** Yaklaşan sınavlar ve geri sayım.
 - **Çalışma planı:** Haftalık görünümde kişisel çalışma planı.
 

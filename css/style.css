@@ -32,6 +32,11 @@
     --harf-orta-arka: #dbeafe; --harf-orta-metin: #1e40af;
     --harf-dc-arka: #fef3c7;   --harf-dc-metin: #92400e;
     --harf-kotu-arka: #fee2e2; --harf-kotu-metin: #991b1b;
+
+    /* Grafik serileri (renk körlüğü için doğrulandı) */
+    --seri-1: #257de0;
+    --seri-2: #f47230;
+    --izgara: #eef0f4;
 }
 
 /* Koyu tema */
@@ -63,6 +68,10 @@
     --harf-orta-arka: #1e3a8a; --harf-orta-metin: #bfdbfe;
     --harf-dc-arka: #713f12;   --harf-dc-metin: #fde68a;
     --harf-kotu-arka: #7f1d1d; --harf-kotu-metin: #fecaca;
+
+    --seri-1: #338ced;
+    --seri-2: #e76624;
+    --izgara: #2b384c;
 }
 
 * { box-sizing: border-box; }
@@ -227,6 +236,43 @@ input:disabled { background: var(--girdi-pasif); color: var(--soluk); }
 .plan-sinav { background: var(--harf-kotu-arka); color: var(--harf-kotu-metin); font-size: .8rem; font-weight: 600; border-radius: 6px; padding: .3rem .45rem; margin-bottom: .4rem; }
 .sil-x { background: none; border: none; color: var(--soluk); font-size: 1.1rem; cursor: pointer; line-height: 1; padding: 0 .2rem; }
 .sil-x:hover { color: var(--kirmizi); }
+
+/* Ödev öncelikleri (renk tek başına kullanılmaz, yazı da var) */
+.oncelik { display: inline-block; font-size: .75rem; font-weight: 700; padding: .05rem .45rem; border-radius: 6px; margin-right: .35rem; vertical-align: 1px; }
+.oncelik-yuksek { background: var(--harf-kotu-arka); color: var(--harf-kotu-metin); }
+.oncelik-dusuk { background: var(--arka); color: var(--soluk); font-weight: 600; }
+
+/* Performans grafiği */
+.grafik-gosterge { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: .85rem; color: var(--soluk); margin-bottom: .5rem; }
+.grafik-gosterge span { display: inline-flex; align-items: center; gap: .4rem; }
+.cizgi-ornek { display: inline-block; width: 22px; height: 0; border-top: 2px solid; }
+.cizgi-ornek.seri-ano { border-color: var(--seri-1); }
+.cizgi-ornek.seri-agno { border-color: var(--seri-2); border-top-style: dashed; }
+.grafik-alan { position: relative; }
+.grafik svg { width: 100%; height: auto; display: block; overflow: visible; }
+.izgara-cizgi { stroke: var(--izgara); stroke-width: 1; }
+.izgara-cizgi.taban { stroke: var(--cizgi); }
+.eksen-yazi { fill: var(--soluk); font-size: 12px; }
+.seri-cizgi { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.seri-cizgi.seri-ano { stroke: var(--seri-1); }
+.seri-cizgi.seri-agno { stroke: var(--seri-2); stroke-dasharray: 6 4; }
+.seri-nokta { stroke: var(--kart); stroke-width: 2; }
+.seri-nokta.seri-ano { fill: var(--seri-1); }
+.seri-nokta.seri-agno { fill: var(--seri-2); }
+.dogrudan-etiket { fill: var(--metin); font-size: 12px; font-weight: 600; }
+.artiimleci { stroke: var(--soluk); stroke-width: 1; stroke-dasharray: 3 3; }
+.artiimleci[hidden] { display: none; }
+.isabet { fill: transparent; cursor: crosshair; }
+.grafik-ipucu {
+    position: absolute; top: 0; pointer-events: none; z-index: 2;
+    background: var(--kart); color: var(--metin); border: 1px solid var(--cizgi); border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .12); padding: .5rem .7rem; font-size: .85rem; white-space: nowrap;
+}
+.grafik-ipucu strong { display: block; margin-bottom: .2rem; }
+.grafik-ipucu .ipucu-satir { display: flex; align-items: center; gap: .4rem; }
+.grafik-tablo { margin-top: .75rem; font-size: .9rem; }
+.grafik-tablo summary { cursor: pointer; color: var(--soluk); }
+.bos a { white-space: nowrap; }
 
 /* Mobil */
 @media (max-width: 900px) {
