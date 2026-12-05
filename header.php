@@ -16,6 +16,17 @@ $menu = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($sayfaBasligi) ?> | Akademik Takip</title>
+    <script>
+        // Tema, sayfa çizilmeden önce uygulanır (beyaz yanıp sönmeyi önler).
+        // Kayıtlı tercih yoksa işletim sisteminin ayarı kullanılır.
+        (function () {
+            var tema = localStorage.getItem('tema');
+            if (tema !== 'acik' && tema !== 'koyu') {
+                tema = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'koyu' : 'acik';
+            }
+            document.documentElement.setAttribute('data-tema', tema);
+        })();
+    </script>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -23,6 +34,7 @@ $menu = [
 <header class="ust">
     <div class="ust-ic">
         <a href="panel.php" class="logo">Akademik Takip</a>
+        <button class="tema-dugme" type="button" data-tema-dugme title="Temayı değiştir" aria-label="Temayı değiştir"></button>
         <button class="menu-dugme" type="button" aria-label="Menüyü aç" data-menu-dugme>☰</button>
         <nav class="menu" data-menu>
             <?php foreach ($menu as $dosya => $ad): ?>
@@ -32,6 +44,8 @@ $menu = [
         </nav>
     </div>
 </header>
+<?php else: ?>
+<button class="tema-dugme tema-dugme-kose" type="button" data-tema-dugme title="Temayı değiştir" aria-label="Temayı değiştir"></button>
 <?php endif; ?>
 <main class="icerik">
 <?php if (!empty($_SESSION['mesaj'])): ?>

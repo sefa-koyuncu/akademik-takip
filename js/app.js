@@ -10,6 +10,25 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Açık / koyu tema düğmesi
+    var kok = document.documentElement;
+    function temaDugmeleriniGuncelle() {
+        var koyu = kok.getAttribute('data-tema') === 'koyu';
+        document.querySelectorAll('[data-tema-dugme]').forEach(function (d) {
+            d.textContent = koyu ? '☀' : '☾';
+            d.title = koyu ? 'Açık temaya geç' : 'Koyu temaya geç';
+        });
+    }
+    document.querySelectorAll('[data-tema-dugme]').forEach(function (d) {
+        d.addEventListener('click', function () {
+            var yeni = kok.getAttribute('data-tema') === 'koyu' ? 'acik' : 'koyu';
+            kok.setAttribute('data-tema', yeni);
+            localStorage.setItem('tema', yeni);
+            temaDugmeleriniGuncelle();
+        });
+    });
+    temaDugmeleriniGuncelle();
+
     // Silme gibi işlemler öncesi onay
     document.querySelectorAll('form[data-onay]').forEach(function (form) {
         form.addEventListener('submit', function (olay) {
