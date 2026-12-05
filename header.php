@@ -27,7 +27,7 @@ $menu = [
             document.documentElement.setAttribute('data-tema', tema);
         })();
     </script>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=<?= filemtime(__DIR__ . '/css/style.css') ?>">
 </head>
 <body>
 <?php if (!empty($_SESSION['kullanici_id'])): ?>

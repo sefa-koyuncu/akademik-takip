@@ -7,6 +7,9 @@ if (!file_exists(__DIR__ . '/db_ayar.php')) {
 }
 require __DIR__ . '/db_ayar.php';
 
+// PHP varsayılan olarak UTC kullanabilir; tarihler Türkiye saatine göre hesaplanmalı
+date_default_timezone_set('Europe/Istanbul');
+
 session_start();
 
 try {
