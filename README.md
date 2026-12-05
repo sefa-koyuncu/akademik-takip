@@ -1,0 +1,88 @@
+# Öğrenci Akademik Planlama ve Takip Sistemi
+
+2026-2027 Güz Dönemi Web Programlama dersi dönem projesi.
+
+Üniversite öğrencilerinin derslerini, notlarını, ödevlerini, sınavlarını ve çalışma planlarını tek yerden takip edebildiği web tabanlı bir sistem. HTML, CSS, JavaScript, PHP ve MySQL ile geliştirilmiştir.
+
+## Özellikler
+
+- **Kullanıcı kaydı ve girişi:** Session tabanlı oturum yönetimi. Şifreler `password_hash` ile saklanır.
+- **Dersler:** Ders ekleme, güncelleme ve silme. Dersler ortak bir havuzda tutulur, öğrenciler dönem bazında derslere kaydolur.
+- **Notlar:** Vize, ödev, final ve bütünleme notları girilir. Başarı notu, harf notu ve ders durumu otomatik hesaplanır.
+- **Finalden kaç almalıyım?** Vize ve ödev notuna göre her harf notu için finalden alınması gereken en düşük not gösterilir.
+- **Tahmini ortalama:** Beklenen final notları girilerek dönem ortalamasının (ANO) ve genel ortalamanın (AGNO) nasıl değişeceği görülür.
+- **DC uyarısı:** Dönem ortalaması 2,50'nin altındaysa DC alınan dersin tekrar edileceği konusunda uyarı verilir.
+- **Ödevler:** Teslim tarihli ödev ve görev takibi, tamamlandı işaretleme.
+- **Sınav takvimi:** Yaklaşan sınavlar ve geri sayım.
+- **Çalışma planı:** Haftalık görünümde kişisel çalışma planı.
+
+## Not hesaplama kuralları
+
+Necmettin Erbakan Üniversitesi Ön Lisans ve Lisans Eğitim-Öğretim ve Sınav Yönetmeliği esas alınmıştır.
+
+**Başarı notu** = Vize × %37,5 + Ödev × %12,5 + Final × %50
+(Bütünleme notu girilmişse finalin yerine geçer.)
+
+| Puan | Harf | Katsayı | Durum |
+|---|---|---|---|
+| 90–100 | AA | 4,00 | Geçer |
+| 85–89 | BA | 3,50 | Geçer |
+| 75–84 | BB | 3,00 | Geçer |
+| 70–74 | CB | 2,50 | Geçer |
+| 60–69 | CC | 2,00 | Geçer |
+| 55–59 | DC | 1,50 | Dönem ortalaması ≥ 2,50 ise geçer |
+| 50–54 | DD | 1,00 | Başarısız |
+| 40–49 | FD | 0,50 | Başarısız |
+| 0–39 | FF | 0,00 | Başarısız |
+
+**Ortalama** = Σ(AKTS × katsayı) / ΣAKTS. Genel ortalamada tekrar edilen derslerin son notu dikkate alınır.
+
+## Veritabanı
+
+| Tablo | Açıklama |
+|---|---|
+| `kullanicilar` | Öğrenci hesapları |
+| `dersler` | Ortak ders havuzu (ders kodu, adı, AKTS) |
+| `ogrenci_dersler` | Öğrenci-ders kayıtları (dönem bazında) |
+| `notlar` | Vize, ödev, final ve bütünleme notları |
+| `odevler` | Ödev ve görevler |
+| `sinavlar` | Sınav takvimi |
+| `calisma_planlari` | Kişisel çalışma planı |
+
+## Kurulum
+
+Gereksinimler: PHP 7.3 veya üzeri (`pdo_mysql` eklentisi açık), MySQL 8.
+
+1. Veritabanını oluşturun:
+   ```
+   mysql -u root -p < database.sql
+   ```
+2. `db_ayar.ornek.php` dosyasını `db_ayar.php` adıyla kopyalayın ve MySQL bilgilerinizi yazın.
+3. Proje klasöründe sunucuyu başlatın:
+   ```
+   php -S localhost:8000
+   ```
+4. Tarayıcıda http://localhost:8000 adresini açın, kayıt olun ve giriş yapın.
+
+## Dosya yapısı
+
+```
+config.php          Veritabanı bağlantısı, oturum ve yardımcı fonksiyonlar
+hesaplama.php       Not ve ortalama hesaplama kuralları
+header.php          Ortak üst kısım ve menü
+footer.php          Ortak alt kısım
+giris.php / kayit.php / cikis.php
+panel.php           Özet ekranı
+dersler.php         Ders yönetimi
+notlar.php          Not girişi ve hesaplamalar
+odevler.php         Ödev takibi
+sinavlar.php        Sınav takvimi
+plan.php            Haftalık çalışma planı
+css/style.css       Stil dosyası
+js/app.js           Canlı not hesaplama ve arayüz etkileşimleri
+database.sql        Veritabanı şeması
+```
+
+## Geliştirici
+
+Sefa Koyuncu · 24100011023

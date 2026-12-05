@@ -1,0 +1,8 @@
+# Yerel veritabanı şifresi
+db_ayar.php
+
+# Editör ve sistem dosyaları
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

@@ -1,10 +1,11 @@
 <?php
 // Veritabanı ve oturum ayarları
+// Bağlantı bilgileri db_ayar.php dosyasında tutulur (GitHub'a gönderilmez).
 
-define('DB_HOST', 'localhost');
-define('DB_NAME', 'akademik_takip');
-define('DB_USER', 'root');
-define('DB_PASS', ''); // AppServ kurulumunda belirlediğin MySQL root şifresini yaz
+if (!file_exists(__DIR__ . '/db_ayar.php')) {
+    die('db_ayar.php bulunamadı. db_ayar.ornek.php dosyasını db_ayar.php adıyla kopyalayıp MySQL bilgilerinizi yazın.');
+}
+require __DIR__ . '/db_ayar.php';
 
 session_start();
 
