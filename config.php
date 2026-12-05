@@ -1,0 +1,126 @@
+<?php
+// Veritabanı ve oturum ayarları
+
+define('DB_HOST', 'localhost');
+define('DB_NAME', 'akademik_takip');
+define('DB_USER', 'root');
+define('DB_PASS', ''); // AppServ kurulumunda belirlediğin MySQL root şifresini yaz
+
+session_start();
+
+try {
+    $db = new PDO(
+        'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
+        DB_USER,
+        DB_PASS,
+        [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ]
+    );
+} catch (PDOException $e) {
+    die('Veritabanı bağlantı hatası: ' . htmlspecialchars($e->getMessage()));
+}
+
+require_once __DIR__ . '/hesaplama.php';
+
+// HTML çıktısını güvenli hale getirir
+function e($deger)
+{
+    return htmlspecialchars((string)$deger, ENT_QUOTES, 'UTF-8');
+}
+
+// Giriş yapılmamışsa giriş sayfasına yönlendirir
+function girisGerekli()
+{
+    if (empty($_SESSION['kullanici_id'])) {
+        header('Location: giris.php');
+        exit;
+    }
+}
+
+function kullaniciId()
+{
+    return (int)$_SESSION['kullanici_id'];
+}
+
+// Formlar için CSRF koruması
+function csrfToken()
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function csrfAlan()
+{
+    return '<input type="hidden" name="csrf" value="' . csrfToken() . '">';
+}
+
+function csrfKontrol()
+{
+    if (empty($_POST['csrf']) || !hash_equals(csrfToken(), $_POST['csrf'])) {
+        http_response_code(400);
+        die('Geçersiz istek. Sayfayı yenileyip tekrar deneyin.');
+    }
+}
+
+// Bir sonraki sayfada gösterilecek bilgi mesajı
+function mesaj($metin, $tur = 'basari')
+{
+    $_SESSION['mesaj'] = ['metin' => $metin, 'tur' => $tur];
+}
+
+function yonlendir($sayfa)
+{
+    header('Location: ' . $sayfa);
+    exit;
+}
+
+// Kullanıcının kayıtlı olduğu dersler (form seçim kutuları için)
+function kullaniciDersleri(PDO $db, $kullaniciId)
+{
+    $s = $db->prepare(
+        'SELECT DISTINCT d.id, d.ders_kodu, d.ders_adi FROM dersler d
+         JOIN ogrenci_dersler od ON od.ders_id = d.id
+         WHERE od.kullanici_id = ? ORDER BY d.ders_kodu'
+    );
+    $s->execute([$kullaniciId]);
+    return $s->fetchAll();
+}
+
+// Seçilen dersin kullanıcıya ait olup olmadığını kontrol eder
+function dersGecerli(PDO $db, $kullaniciId, $dersId)
+{
+    $s = $db->prepare('SELECT COUNT(*) FROM ogrenci_dersler WHERE kullanici_id = ? AND ders_id = ?');
+    $s->execute([$kullaniciId, $dersId]);
+    return $s->fetchColumn() > 0;
+}
+
+// Y-m-d biçiminde geçerli bir tarih mi?
+function tarihGecerli($t)
+{
+    $d = DateTime::createFromFormat('Y-m-d', $t);
+    return $d && $d->format('Y-m-d') === $t;
+}
+
+// HH:MM biçiminde geçerli bir saat mi?
+function saatGecerli($s)
+{
+    return (bool)preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $s);
+}
+
+// Formdan gelen not değerini 0-100 arası sayıya ya da null'a çevirir
+function notDegeri($deger)
+{
+    $deger = trim(str_replace(',', '.', (string)$deger));
+    if ($deger === '') {
+        return null;
+    }
+    if (!is_numeric($deger) || $deger < 0 || $deger > 100) {
+        return false;
+    }
+    return round((float)$deger, 2);
+}

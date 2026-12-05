@@ -1,0 +1,181 @@
+<?php
+require 'config.php';
+girisGerekli();
+$kid = kullaniciId();
+
+// Kullanıcıya ait bir ders kaydını getirir (başkasının kaydına erişimi engeller)
+function kayitBul(PDO $db, $kayitId, $kid)
+{
+    $s = $db->prepare(
+        'SELECT od.id, od.donem, d.id AS ders_id, d.ders_kodu, d.ders_adi, d.akts
+         FROM ogrenci_dersler od JOIN dersler d ON d.id = od.ders_id
+         WHERE od.id = ? AND od.kullanici_id = ?'
+    );
+    $s->execute([$kayitId, $kid]);
+    return $s->fetch();
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrfKontrol();
+    $islem = $_POST['islem'] ?? '';
+
+    if ($islem === 'ekle' || $islem === 'guncelle') {
+        $kod   = strtoupper(preg_replace('/\s+/', '', $_POST['ders_kodu'] ?? ''));
+        $ad    = trim($_POST['ders_adi'] ?? '');
+        $akts  = (int)($_POST['akts'] ?? 0);
+        $donem = $_POST['donem'] ?? '';
+
+        if ($ad === '' || $akts < 1 || $akts > 30 || !in_array($donem, donemSecenekleri(), true)
+            || ($islem === 'ekle' && !preg_match('/^[A-Z0-9]{2,20}$/', $kod))) {
+            mesaj('Lütfen ders kodu, ders adı, AKTS (1-30) ve dönem bilgilerini doğru girin.', 'hata');
+            yonlendir('dersler.php');
+        }
+
+        if ($islem === 'ekle') {
+            $db->beginTransaction();
+            // Ders havuzda varsa onu kullan, yoksa ekle
+            $s = $db->prepare('SELECT id FROM dersler WHERE ders_kodu = ?');
+            $s->execute([$kod]);
+            $dersId = $s->fetchColumn();
+            if (!$dersId) {
+                $db->prepare('INSERT INTO dersler (ders_kodu, ders_adi, akts) VALUES (?, ?, ?)')
+                   ->execute([$kod, $ad, $akts]);
+                $dersId = $db->lastInsertId();
+            }
+            $s = $db->prepare('SELECT COUNT(*) FROM ogrenci_dersler WHERE kullanici_id = ? AND ders_id = ? AND donem = ?');
+            $s->execute([$kid, $dersId, $donem]);
+            if ($s->fetchColumn() > 0) {
+                $db->rollBack();
+                mesaj('Bu dersi bu dönem için zaten eklemişsiniz.', 'hata');
+                yonlendir('dersler.php?donem=' . urlencode($donem));
+            }
+            $db->prepare('INSERT INTO ogrenci_dersler (kullanici_id, ders_id, donem) VALUES (?, ?, ?)')
+               ->execute([$kid, $dersId, $donem]);
+            $db->prepare('INSERT INTO notlar (ogrenci_ders_id) VALUES (?)')->execute([$db->lastInsertId()]);
+            $db->commit();
+            mesaj($kod . ' dersi eklendi.');
+        } else {
+            $kayit = kayitBul($db, (int)($_POST['kayit_id'] ?? 0), $kid);
+            if (!$kayit) {
+                mesaj('Ders kaydı bulunamadı.', 'hata');
+                yonlendir('dersler.php');
+            }
+            $db->prepare('UPDATE dersler SET ders_adi = ?, akts = ? WHERE id = ?')
+               ->execute([$ad, $akts, $kayit['ders_id']]);
+            try {
+                $db->prepare('UPDATE ogrenci_dersler SET donem = ? WHERE id = ?')->execute([$donem, $kayit['id']]);
+            } catch (PDOException $e) {
+                mesaj('Bu ders o dönem için zaten kayıtlı.', 'hata');
+                yonlendir('dersler.php');
+            }
+            mesaj($kayit['ders_kodu'] . ' dersi güncellendi.');
+        }
+        yonlendir('dersler.php?donem=' . urlencode($donem));
+    }
+
+    if ($islem === 'sil') {
+        $s = $db->prepare('DELETE FROM ogrenci_dersler WHERE id = ? AND kullanici_id = ?');
+        $s->execute([(int)($_POST['kayit_id'] ?? 0), $kid]);
+        mesaj($s->rowCount() ? 'Ders kaydı ve notları silindi.' : 'Ders kaydı bulunamadı.', $s->rowCount() ? 'basari' : 'hata');
+        yonlendir('dersler.php');
+    }
+}
+
+$duzenlenen = isset($_GET['duzenle']) ? kayitBul($db, (int)$_GET['duzenle'], $kid) : null;
+
+$kayitlar = kayitlariGetir($db, $kid);
+$donemler = array_unique(array_column($kayitlar, 'donem'));
+usort($donemler, function ($a, $b) { return donemAnahtari($b) - donemAnahtari($a); });
+$seciliDonem = $_GET['donem'] ?? ($donemler[0] ?? varsayilanDonem());
+$listelenen = array_filter($kayitlar, function ($k) use ($seciliDonem) {
+    return $seciliDonem === 'tumu' || $k['donem'] === $seciliDonem;
+});
+
+$form = $duzenlenen ?: ['ders_kodu' => '', 'ders_adi' => '', 'akts' => '', 'donem' => $seciliDonem === 'tumu' ? varsayilanDonem() : $seciliDonem];
+
+$sayfaBasligi = 'Dersler';
+require 'header.php';
+?>
+<h1>Dersler</h1>
+
+<section class="kart">
+    <h2><?= $duzenlenen ? e($duzenlenen['ders_kodu']) . ' dersini düzenle' : 'Ders ekle' ?></h2>
+    <form method="post" class="form form-satir">
+        <?= csrfAlan() ?>
+        <input type="hidden" name="islem" value="<?= $duzenlenen ? 'guncelle' : 'ekle' ?>">
+        <?php if ($duzenlenen): ?>
+            <input type="hidden" name="kayit_id" value="<?= (int)$duzenlenen['id'] ?>">
+        <?php endif; ?>
+        <label>Ders Kodu
+            <input type="text" name="ders_kodu" value="<?= e($form['ders_kodu']) ?>" placeholder="BIL203"
+                   <?= $duzenlenen ? 'disabled' : 'required' ?>>
+        </label>
+        <label class="genis">Ders Adı
+            <input type="text" name="ders_adi" value="<?= e($form['ders_adi']) ?>" placeholder="Web Programlama" required>
+        </label>
+        <label>AKTS
+            <input type="number" name="akts" value="<?= e($form['akts']) ?>" min="1" max="30" required>
+        </label>
+        <label>Dönem
+            <select name="donem">
+                <?php foreach (donemSecenekleri() as $d): ?>
+                    <option <?= $d === $form['donem'] ? 'selected' : '' ?>><?= e($d) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <button type="submit" class="dugme"><?= $duzenlenen ? 'Kaydet' : 'Ekle' ?></button>
+        <?php if ($duzenlenen): ?>
+            <a href="dersler.php" class="dugme dugme-ikincil">Vazgeç</a>
+        <?php endif; ?>
+    </form>
+    <?php if (!$duzenlenen): ?>
+        <p class="ipucu">Aynı ders kodu daha önce sisteme eklenmişse mevcut ders bilgileri kullanılır.</p>
+    <?php endif; ?>
+</section>
+
+<section class="kart">
+    <div class="kart-baslik">
+        <h2>Kayıtlı dersler</h2>
+        <form method="get" class="donem-sec">
+            <select name="donem" data-otomatik-gonder>
+                <option value="tumu" <?= $seciliDonem === 'tumu' ? 'selected' : '' ?>>Tüm dönemler</option>
+                <?php foreach ($donemler as $d): ?>
+                    <option <?= $d === $seciliDonem ? 'selected' : '' ?>><?= e($d) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </form>
+    </div>
+    <?php if (!$listelenen): ?>
+        <p class="bos">Bu dönem için kayıtlı ders yok. Yukarıdaki formdan ders ekleyebilirsiniz.</p>
+    <?php else: ?>
+        <div class="tablo-kap">
+            <table class="tablo">
+                <thead>
+                <tr><th>Kod</th><th>Ders Adı</th><th>AKTS</th><th>Dönem</th><th>Harf</th><th></th></tr>
+                </thead>
+                <tbody>
+                <?php foreach ($listelenen as $k): ?>
+                    <tr>
+                        <td><strong><?= e($k['ders_kodu']) ?></strong></td>
+                        <td><?= e($k['ders_adi']) ?></td>
+                        <td><?= (int)$k['akts'] ?></td>
+                        <td><?= e($k['donem']) ?></td>
+                        <td><?= $k['harf'] ? '<span class="harf harf-' . e($k['harf']) . '">' . e($k['harf']) . '</span>' : '–' ?></td>
+                        <td class="islemler">
+                            <a href="notlar.php?donem=<?= urlencode($k['donem']) ?>" class="dugme dugme-kucuk dugme-ikincil">Notlar</a>
+                            <a href="dersler.php?duzenle=<?= (int)$k['kayit_id'] ?>" class="dugme dugme-kucuk dugme-ikincil">Düzenle</a>
+                            <form method="post" data-onay="<?= e($k['ders_kodu']) ?> dersi ve notları silinsin mi?">
+                                <?= csrfAlan() ?>
+                                <input type="hidden" name="islem" value="sil">
+                                <input type="hidden" name="kayit_id" value="<?= (int)$k['kayit_id'] ?>">
+                                <button type="submit" class="dugme dugme-kucuk dugme-tehlike">Sil</button>
+                            </form>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</section>
+<?php require 'footer.php'; ?>

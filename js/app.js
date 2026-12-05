@@ -1,0 +1,212 @@
+// Akademik Takip - istemci tarafı etkileşimler
+document.addEventListener('DOMContentLoaded', function () {
+
+    // Mobil menü
+    var menuDugme = document.querySelector('[data-menu-dugme]');
+    var menu = document.querySelector('[data-menu]');
+    if (menuDugme && menu) {
+        menuDugme.addEventListener('click', function () {
+            menu.classList.toggle('acik');
+        });
+    }
+
+    // Silme gibi işlemler öncesi onay
+    document.querySelectorAll('form[data-onay]').forEach(function (form) {
+        form.addEventListener('submit', function (olay) {
+            if (!confirm(form.getAttribute('data-onay'))) {
+                olay.preventDefault();
+            }
+        });
+    });
+
+    // Seçim değişince formu gönder (dönem seçimi)
+    document.querySelectorAll('[data-otomatik-gonder]').forEach(function (secim) {
+        secim.addEventListener('change', function () {
+            secim.form.submit();
+        });
+    });
+
+    // Kayıt formunda şifre tekrarı kontrolü
+    document.querySelectorAll('[data-esles]').forEach(function (girdi) {
+        var hedef = girdi.form.querySelector('[name="' + girdi.getAttribute('data-esles') + '"]');
+        function kontrol() {
+            girdi.setCustomValidity(girdi.value === hedef.value ? '' : 'Şifreler eşleşmiyor.');
+        }
+        girdi.addEventListener('input', kontrol);
+        hedef.addEventListener('input', kontrol);
+    });
+
+    // Tamamlanan ödevleri gizle (tercih tarayıcıda saklanır)
+    var gizle = document.querySelector('[data-tamamlananlari-gizle]');
+    if (gizle) {
+        function uygula() {
+            document.querySelectorAll('[data-gorev].tamam').forEach(function (li) {
+                li.hidden = gizle.checked;
+            });
+            localStorage.setItem('tamamlananlariGizle', gizle.checked ? '1' : '0');
+        }
+        gizle.checked = localStorage.getItem('tamamlananlariGizle') === '1';
+        gizle.addEventListener('change', uygula);
+        uygula();
+    }
+
+    // 48 saatten az kalan sınavlar için saat cinsinden geri sayım
+    var geriSayimlar = document.querySelectorAll('[data-geri-sayim]');
+    function geriSayimGuncelle() {
+        geriSayimlar.forEach(function (el) {
+            var hedef = new Date(el.getAttribute('data-geri-sayim').replace(' ', 'T'));
+            var saat = (hedef - new Date()) / 3600000;
+            if (saat > 0 && saat < 48) {
+                el.textContent = Math.floor(saat) + ' saat ' + Math.floor((saat % 1) * 60) + ' dk';
+            }
+        });
+    }
+    if (geriSayimlar.length) {
+        geriSayimGuncelle();
+        setInterval(geriSayimGuncelle, 60000);
+    }
+
+    notHesaplayici();
+});
+
+// Notlar sayfası: başarı notu, harf notu, finalden gereken not ve tahmini ortalamaları canlı hesaplar
+function notHesaplayici() {
+    var K = window.NOT_KURALLARI;
+    var satirlar = document.querySelectorAll('[data-not-satiri]');
+    if (!K || !satirlar.length) {
+        return;
+    }
+
+    function sayi(girdi) {
+        var v = girdi.value.trim().replace(',', '.');
+        if (v === '') return null;
+        v = parseFloat(v);
+        return (isNaN(v) || v < 0 || v > 100) ? null : v;
+    }
+
+    function harfBul(puan) {
+        for (var i = 0; i < K.harfler.length; i++) {
+            if (puan >= K.harfler[i][0]) {
+                return { harf: K.harfler[i][1], katsayi: K.harfler[i][2] };
+            }
+        }
+        return { harf: 'FF', katsayi: 0 };
+    }
+
+    function basari(vize, odev, sinav) {
+        if (vize === null || odev === null || sinav === null) return null;
+        return Math.round((vize * K.vize + odev * K.odev + sinav * K.final) * 100) / 100;
+    }
+
+    function ortalama(toplamAgirlik, toplamAkts) {
+        return toplamAkts ? (Math.round(toplamAgirlik / toplamAkts * 100) / 100) : null;
+    }
+
+    function yaz(deger) {
+        return deger === null ? '–' : deger.toFixed(2).replace('.', ',');
+    }
+
+    function harfEtiketi(harf, tahmini) {
+        return '<span class="harf harf-' + harf + (tahmini ? ' tahmini' : '') + '">' + harf + '</span>';
+    }
+
+    function hesapla() {
+        var gercekAkts = 0, gercekAgirlik = 0, tahminAkts = 0, tahminAgirlik = 0;
+        var tumuKesin = true;
+        var sonuclar = [];
+
+        satirlar.forEach(function (satir) {
+            var g = {};
+            satir.querySelectorAll('[data-alan]').forEach(function (girdi) {
+                g[girdi.getAttribute('data-alan')] = sayi(girdi);
+            });
+            var akts = parseInt(satir.getAttribute('data-akts'), 10);
+            var sinav = g.butunleme !== null ? g.butunleme : g.final;
+            var kesin = basari(g.vize, g.odev, sinav);
+            var tahmini = kesin === null ? basari(g.vize, g.odev, g.beklenen) : null;
+            var puan = kesin !== null ? kesin : tahmini;
+
+            // Beklenen not sütunu yalnızca finali girilmemiş derslerde kullanılır
+            satir.querySelector('[data-alan="beklenen"]').disabled = sinav !== null;
+
+            var h = puan !== null ? harfBul(puan) : null;
+            if (kesin !== null) {
+                gercekAkts += akts;
+                gercekAgirlik += akts * h.katsayi;
+            } else {
+                tumuKesin = false;
+            }
+            if (h) {
+                tahminAkts += akts;
+                tahminAgirlik += akts * h.katsayi;
+            }
+
+            satir.querySelector('[data-sonuc="basari"]').textContent =
+                puan === null ? '–' : String(puan).replace('.', ',') + (tahmini !== null ? '*' : '');
+            satir.querySelector('[data-sonuc="harf"]').innerHTML = h ? harfEtiketi(h.harf, tahmini !== null) : '–';
+
+            // Finalden gereken notlar
+            var gerekenHucre = satir.querySelector('[data-sonuc="gereken"]');
+            if (sinav === null && g.vize !== null && g.odev !== null) {
+                var mevcut = g.vize * K.vize + g.odev * K.odev;
+                var html = '';
+                K.harfler.forEach(function (s) {
+                    if (s[0] < 55) return;
+                    var gereken = Math.ceil((s[0] - mevcut) / K.final - 1e-9);
+                    html += '<span class="gereken">' + s[1] + ': ' + (gereken > 100 ? '✕' : Math.max(0, gereken)) + '</span> ';
+                });
+                gerekenHucre.innerHTML = html;
+            } else {
+                gerekenHucre.textContent = '–';
+            }
+
+            sonuclar.push({ satir: satir, harf: h ? h.harf : null, tahmini: tahmini !== null });
+        });
+
+        var anoKesin = ortalama(gercekAgirlik, gercekAkts);
+        var anoTahmin = ortalama(tahminAgirlik, tahminAkts);
+        var agnoTahmin = ortalama(tahminAgirlik + K.digerAgirlik, tahminAkts + K.digerAkts);
+
+        // Ders durumları: DC, dönem ortalaması 2,50 ve üzerindeyse geçer
+        var dcDersler = [];
+        sonuclar.forEach(function (s) {
+            var hucre = s.satir.querySelector('[data-sonuc="durum"]');
+            if (!s.harf) {
+                hucre.textContent = '–';
+                return;
+            }
+            var metin;
+            if (['AA', 'BA', 'BB', 'CB', 'CC'].indexOf(s.harf) !== -1) {
+                metin = 'Geçti';
+            } else if (s.harf === 'DC') {
+                dcDersler.push(s.satir.querySelector('strong').textContent);
+                var ref = tumuKesin ? anoKesin : anoTahmin;
+                metin = (tumuKesin || ref !== null) ? (ref >= K.dcSinir ? 'Geçti (DC)' : 'Kaldı (DC)') : 'Şartlı';
+            } else {
+                metin = 'Kaldı';
+            }
+            hucre.textContent = metin + (s.tahmini || (s.harf === 'DC' && !tumuKesin) ? ' (tahmini)' : '');
+        });
+
+        document.querySelector('[data-tahmini-ano]').textContent = yaz(anoTahmin);
+        document.querySelector('[data-tahmini-agno]').textContent = yaz(agnoTahmin);
+
+        // DC uyarısı
+        var uyari = document.querySelector('[data-dc-uyari]');
+        var refAno = tumuKesin ? anoKesin : anoTahmin;
+        if (dcDersler.length && refAno !== null && refAno < K.dcSinir) {
+            uyari.hidden = false;
+            uyari.innerHTML = '<strong>DC uyarısı:</strong> ' + dcDersler.join(', ') +
+                ' dersinde DC ' + (tumuKesin ? 'aldın' : 'alacak görünüyorsun') +
+                ', ancak ' + (tumuKesin ? '' : 'tahmini ') + 'dönem ortalaman ' + yaz(refAno) +
+                '. DC\'nin geçer sayılması için dönem ortalamasının en az 2,50 olması gerekiyor, aksi halde bu ders tekrar edilir.';
+        } else {
+            uyari.hidden = true;
+        }
+    }
+
+    document.querySelectorAll('.not-girdi').forEach(function (girdi) {
+        girdi.addEventListener('input', hesapla);
+    });
+    hesapla();
+}

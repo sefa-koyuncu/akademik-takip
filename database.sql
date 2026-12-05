@@ -1,0 +1,87 @@
+-- Öğrenci Akademik Planlama ve Takip Sistemi
+-- Veritabanı şeması (MySQL 8)
+
+CREATE DATABASE IF NOT EXISTS akademik_takip
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_turkish_ci;
+USE akademik_takip;
+
+-- Kullanıcılar (öğrenciler)
+CREATE TABLE kullanicilar (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  ad_soyad      VARCHAR(100) NOT NULL,
+  ogrenci_no    VARCHAR(20)  NOT NULL UNIQUE,
+  email         VARCHAR(150) NOT NULL UNIQUE,
+  sifre_hash    VARCHAR(255) NOT NULL,
+  olusturma     DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Ortak ders havuzu (aynı ders kodu bir kez tutulur)
+CREATE TABLE dersler (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  ders_kodu  VARCHAR(20)  NOT NULL UNIQUE,
+  ders_adi   VARCHAR(150) NOT NULL,
+  akts       TINYINT UNSIGNED NOT NULL
+) ENGINE=InnoDB;
+
+-- Öğrenci-ders kayıtları (hangi öğrenci hangi dersi hangi dönem aldı)
+CREATE TABLE ogrenci_dersler (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  kullanici_id  INT NOT NULL,
+  ders_id       INT NOT NULL,
+  donem         VARCHAR(20) NOT NULL,          -- ör. 2026-2027 Güz
+  UNIQUE KEY uk_kayit (kullanici_id, ders_id, donem),
+  FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE,
+  FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Notlar (her kayda bir not satırı)
+-- Başarı notu = vize*0.375 + odev*0.125 + (but varsa but, yoksa final)*0.50
+CREATE TABLE notlar (
+  id                INT AUTO_INCREMENT PRIMARY KEY,
+  ogrenci_ders_id   INT NOT NULL UNIQUE,
+  vize              DECIMAL(5,2) NULL,
+  odev              DECIMAL(5,2) NULL,
+  final             DECIMAL(5,2) NULL,
+  butunleme         DECIMAL(5,2) NULL,
+  FOREIGN KEY (ogrenci_ders_id) REFERENCES ogrenci_dersler(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Ödev ve görevler
+CREATE TABLE odevler (
+  id             INT AUTO_INCREMENT PRIMARY KEY,
+  kullanici_id   INT NOT NULL,
+  ders_id        INT NULL,
+  baslik         VARCHAR(150) NOT NULL,
+  aciklama       TEXT NULL,
+  teslim_tarihi  DATE NOT NULL,
+  tamamlandi     TINYINT(1) NOT NULL DEFAULT 0,
+  FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE,
+  FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Sınav takvimi
+CREATE TABLE sinavlar (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  kullanici_id  INT NOT NULL,
+  ders_id       INT NOT NULL,
+  tur           ENUM('Vize','Final','Bütünleme','Quiz') NOT NULL,
+  tarih         DATE NOT NULL,
+  saat          TIME NULL,
+  yer           VARCHAR(100) NULL,
+  FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE,
+  FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Kişisel çalışma planı
+CREATE TABLE calisma_planlari (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  kullanici_id  INT NOT NULL,
+  ders_id       INT NULL,
+  tarih         DATE NOT NULL,
+  baslangic     TIME NOT NULL,
+  bitis         TIME NOT NULL,
+  konu          VARCHAR(200) NOT NULL,
+  tamamlandi    TINYINT(1) NOT NULL DEFAULT 0,
+  FOREIGN KEY (kullanici_id) REFERENCES kullanicilar(id) ON DELETE CASCADE,
+  FOREIGN KEY (ders_id)      REFERENCES dersler(id)      ON DELETE SET NULL
+) ENGINE=InnoDB;
