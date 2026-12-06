@@ -1,4 +1,7 @@
 -- Öğrenci Akademik Planlama ve Takip Sistemi
+-- Web Programlama Dersi Dönem Projesi (2026-2027 Güz) · Proje No: 51
+-- Geliştirici: Sefa Koyuncu · 24100011023
+--
 -- Veritabanı şeması (MySQL 8)
 
 CREATE DATABASE IF NOT EXISTS akademik_takip

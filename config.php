@@ -1,4 +1,10 @@
 <?php
+/*
+ * Öğrenci Akademik Planlama ve Takip Sistemi
+ * Web Programlama Dersi Dönem Projesi (2026-2027 Güz) · Proje No: 51
+ * Geliştirici: Sefa Koyuncu · 24100011023
+ */
+
 // Veritabanı ve oturum ayarları
 // Bağlantı bilgileri db_ayar.php dosyasında tutulur (GitHub'a gönderilmez).
 
