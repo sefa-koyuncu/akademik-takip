@@ -87,7 +87,7 @@ require 'header.php';
             <select name="ders_id">
                 <option value="0">Genel</option>
                 <?php foreach ($dersler as $d): ?>
-                    <option value="<?= (int)$d['id'] ?>"><?= e($d['ders_kodu']) ?></option>
+                    <option value="<?= (int)$d['id'] ?>"><?= e($d['ders_kodu'] . ' - ' . $d['ders_adi']) ?></option>
                 <?php endforeach; ?>
             </select>
         </label>

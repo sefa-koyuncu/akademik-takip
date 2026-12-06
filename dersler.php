@@ -74,9 +74,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($islem === 'sil') {
-        $s = $db->prepare('DELETE FROM ogrenci_dersler WHERE id = ? AND kullanici_id = ?');
-        $s->execute([(int)($_POST['kayit_id'] ?? 0), $kid]);
-        mesaj($s->rowCount() ? 'Ders kaydı ve notları silindi.' : 'Ders kaydı bulunamadı.', $s->rowCount() ? 'basari' : 'hata');
+        $kayit = kayitBul($db, (int)($_POST['kayit_id'] ?? 0), $kid);
+        if (!$kayit) {
+            mesaj('Ders kaydı bulunamadı.', 'hata');
+            yonlendir('dersler.php');
+        }
+        $db->beginTransaction();
+        $db->prepare('DELETE FROM ogrenci_dersler WHERE id = ? AND kullanici_id = ?')->execute([$kayit['id'], $kid]);
+
+        // Ders başka bir dönemde de alınmıyorsa, o derse ait sınav ve ödevler de silinir;
+        // çalışma planları silinmez, "Genel" olarak kalır.
+        $s = $db->prepare('SELECT COUNT(*) FROM ogrenci_dersler WHERE kullanici_id = ? AND ders_id = ?');
+        $s->execute([$kid, $kayit['ders_id']]);
+        if ($s->fetchColumn() == 0) {
+            $db->prepare('DELETE FROM sinavlar WHERE kullanici_id = ? AND ders_id = ?')->execute([$kid, $kayit['ders_id']]);
+            $db->prepare('DELETE FROM odevler WHERE kullanici_id = ? AND ders_id = ?')->execute([$kid, $kayit['ders_id']]);
+            $db->prepare('UPDATE calisma_planlari SET ders_id = NULL WHERE kullanici_id = ? AND ders_id = ?')->execute([$kid, $kayit['ders_id']]);
+        }
+        $db->commit();
+        mesaj($kayit['ders_kodu'] . ' dersi; notları, sınavları ve ödevleriyle birlikte silindi.');
         yonlendir('dersler.php');
     }
 }
@@ -164,7 +180,7 @@ require 'header.php';
                         <td class="islemler">
                             <a href="notlar.php?donem=<?= urlencode($k['donem']) ?>" class="dugme dugme-kucuk dugme-ikincil">Notlar</a>
                             <a href="dersler.php?duzenle=<?= (int)$k['kayit_id'] ?>" class="dugme dugme-kucuk dugme-ikincil">Düzenle</a>
-                            <form method="post" data-onay="<?= e($k['ders_kodu']) ?> dersi ve notları silinsin mi?">
+                            <form method="post" data-onay="<?= e($k['ders_kodu']) ?> dersi silinsin mi? Bu dersin notları, sınavları ve ödevleri de silinecek.">
                                 <?= csrfAlan() ?>
                                 <input type="hidden" name="islem" value="sil">
                                 <input type="hidden" name="kayit_id" value="<?= (int)$k['kayit_id'] ?>">
