@@ -22,6 +22,27 @@ function sinavBul(PDO $db, $kid, $dersId, $tur)
     return $s->fetch();
 }
 
+// Notlar sayfasındaki notlara göre sınavın tarih girişine ihtiyaç olup olmadığı.
+// null: tarih girilebilir. Dizi: sınav tamamlanmış ya da gereksiz (açıklama metniyle).
+function sinavDurumu(array $kayit, $tur)
+{
+    $alanlar = ['Vize' => 'vize', 'Final' => 'final', 'Bütünleme' => 'butunleme'];
+    $not = $kayit[$alanlar[$tur]];
+    if ($not !== null) {
+        return ['tur' => 'tamam', 'metin' => '✓ Notu girildi: ' . notGoster($not)];
+    }
+    // Final notu girilmiş ve ders geçilmişse bütünlemeye gerek yok
+    if ($tur === 'Bütünleme' && $kayit['final'] !== null
+        && in_array($kayit['harf'], ['AA', 'BA', 'BB', 'CB', 'CC'], true)) {
+        return ['tur' => 'gereksiz', 'metin' => 'Gerek yok, ders geçildi (' . $kayit['harf'] . ')'];
+    }
+    return null;
+}
+$donemKayitlariById = [];
+foreach ($donemDersleri as $d) {
+    $donemKayitlariById[(int)$d['ders_id']] = $d;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfKontrol();
     $islem = $_POST['islem'] ?? '';
@@ -40,6 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 continue; // Bu dönemde kullanıcıya ait olmayan ders
             }
             foreach ($anaTurler as $i => $tur) {
+                if (sinavDurumu($donemKayitlariById[$dersId], $tur) !== null) {
+                    continue; // Notu girilmiş / gereksiz sınavın kaydına dokunulmaz
+                }
                 $g = $turler[$i] ?? [];
                 $tarih = trim($g['tarih'] ?? '');
                 $saat  = trim($g['saat'] ?? '');
@@ -151,7 +175,16 @@ require 'header.php';
                         <strong><?= e($d['ders_kodu']) ?></strong> <span class="soluk"><?= e($d['ders_adi']) ?></span>
                     </div>
                     <div class="sinav-turler">
-                        <?php foreach ($anaTurler as $i => $tur): $m = $tablo[$did][$tur]; ?>
+                        <?php foreach ($anaTurler as $i => $tur): $m = $tablo[$did][$tur]; $durum = sinavDurumu($d, $tur); ?>
+                            <?php if ($durum): ?>
+                            <div class="sinav-tur">
+                                <div class="sinav-tur-baslik"><?= e($tur) ?></div>
+                                <div class="sinav-durum sinav-durum-<?= $durum['tur'] ?>">
+                                    <?= e($durum['metin']) ?>
+                                    <?php if ($m): ?><small><?= date('d.m.Y', strtotime($m['tarih'])) ?><?= $m['saat'] ? ' ' . substr($m['saat'], 0, 5) : '' ?></small><?php endif; ?>
+                                </div>
+                            </div>
+                            <?php continue; endif; ?>
                             <fieldset class="sinav-tur">
                                 <legend><?= e($tur) ?></legend>
                                 <input type="date" name="sinav[<?= $did ?>][<?= $i ?>][tarih]" value="<?= $m ? e($m['tarih']) : '' ?>" aria-label="<?= e($d['ders_kodu'] . ' ' . $tur) ?> tarihi">

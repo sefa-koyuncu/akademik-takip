@@ -244,6 +244,11 @@ input:disabled { background: var(--girdi-pasif); color: var(--soluk); }
 .sinav-turler { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
 .sinav-tur { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
 .sinav-tur legend { font-size: .8rem; font-weight: 700; color: var(--soluk); text-transform: uppercase; letter-spacing: .03em; margin-bottom: .3rem; padding: 0; }
+.sinav-tur-baslik { font-size: .8rem; font-weight: 700; color: var(--soluk); text-transform: uppercase; letter-spacing: .03em; margin-bottom: .3rem; }
+.sinav-durum { display: flex; flex-direction: column; justify-content: center; gap: .1rem; min-height: 82px; padding: .5rem .75rem; border-radius: 8px; font-size: .9rem; font-weight: 600; }
+.sinav-durum small { font-weight: 400; }
+.sinav-durum-tamam { background: var(--yesil-arka); color: var(--yesil-metin); border: 1px solid var(--yesil-cerceve); }
+.sinav-durum-gereksiz { background: var(--arka); color: var(--soluk); border: 1px dashed var(--cizgi); }
 .sinav-tur-alt { display: grid; grid-template-columns: 110px 1fr; gap: .35rem; }
 .sinav-tur input { padding: .4rem .5rem; font-size: .9rem; }
 .tur-etiket { display: inline-block; font-size: .75rem; font-weight: 600; padding: .05rem .45rem; border-radius: 6px; background: var(--ana-yumusak); color: var(--ana); margin-right: .35rem; vertical-align: 1px; }
