@@ -2,31 +2,102 @@
 require 'config.php';
 girisGerekli();
 $kid = kullaniciId();
-$turler = ['Vize', 'Final', 'Bütünleme', 'Quiz'];
+$anaTurler = ['Vize', 'Final', 'Bütünleme'];
+
+// Dönem seçimi: kullanıcının ders kaydı olan dönemler
+$kayitlar = kayitlariGetir($db, $kid);
+$donemler = array_unique(array_column($kayitlar, 'donem'));
+usort($donemler, function ($a, $b) { return donemAnahtari($b) - donemAnahtari($a); });
+$seciliDonem = $_GET['donem'] ?? ($_POST['donem'] ?? ($donemler[0] ?? varsayilanDonem()));
+$donemDersleri = array_values(array_filter($kayitlar, function ($k) use ($seciliDonem) {
+    return $k['donem'] === $seciliDonem;
+}));
+$donemDersIdleri = array_map('intval', array_column($donemDersleri, 'ders_id'));
+
+// Bir dersin belirli türdeki sınavı (tekrar alınan derslerde en son tarihli olan)
+function sinavBul(PDO $db, $kid, $dersId, $tur)
+{
+    $s = $db->prepare('SELECT * FROM sinavlar WHERE kullanici_id = ? AND ders_id = ? AND tur = ? ORDER BY tarih DESC LIMIT 1');
+    $s->execute([$kid, $dersId, $tur]);
+    return $s->fetch();
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfKontrol();
     $islem = $_POST['islem'] ?? '';
+    $donemAdresi = 'sinavlar.php?donem=' . urlencode($seciliDonem);
+
+    if ($islem === 'toplu') {
+        // Ders tablosundaki vize, final ve bütünleme tarihlerini kaydeder
+        $hatali = 0;
+        $guncelle = $db->prepare('UPDATE sinavlar SET tarih = ?, saat = ?, yer = ? WHERE id = ? AND kullanici_id = ?');
+        $ekle = $db->prepare('INSERT INTO sinavlar (kullanici_id, ders_id, tur, tarih, saat, yer) VALUES (?, ?, ?, ?, ?, ?)');
+        $sil = $db->prepare('DELETE FROM sinavlar WHERE id = ? AND kullanici_id = ?');
+
+        foreach ($_POST['sinav'] ?? [] as $dersId => $turler) {
+            $dersId = (int)$dersId;
+            if (!in_array($dersId, $donemDersIdleri, true)) {
+                continue; // Bu dönemde kullanıcıya ait olmayan ders
+            }
+            foreach ($anaTurler as $i => $tur) {
+                $g = $turler[$i] ?? [];
+                $tarih = trim($g['tarih'] ?? '');
+                $saat  = trim($g['saat'] ?? '');
+                $yer   = trim($g['yer'] ?? '');
+                $mevcut = sinavBul($db, $kid, $dersId, $tur);
+
+                if ($tarih === '') {
+                    if ($mevcut) {
+                        $sil->execute([$mevcut['id'], $kid]); // Tarih silindiyse sınav da silinir
+                    }
+                    continue;
+                }
+                if (!tarihGecerli($tarih) || ($saat !== '' && !saatGecerli($saat))) {
+                    $hatali++;
+                    continue;
+                }
+                $degerler = [$tarih, $saat ?: null, mb_substr($yer, 0, 100) ?: null];
+                if ($mevcut) {
+                    $guncelle->execute(array_merge($degerler, [$mevcut['id'], $kid]));
+                } else {
+                    $ekle->execute(array_merge([$kid, $dersId, $tur], $degerler));
+                }
+            }
+        }
+        mesaj($hatali ? "Sınav tarihleri kaydedildi, ancak $hatali geçersiz tarih/saat atlandı." : 'Sınav tarihleri kaydedildi.',
+              $hatali ? 'hata' : 'basari');
+        yonlendir($donemAdresi);
+    }
 
     if ($islem === 'ekle') {
+        // Quiz gibi ek sınavlar
         $dersId = (int)($_POST['ders_id'] ?? 0);
-        $tur    = $_POST['tur'] ?? '';
         $tarih  = $_POST['tarih'] ?? '';
         $saat   = $_POST['saat'] ?? '';
         $yer    = trim($_POST['yer'] ?? '');
-        if (!dersGecerli($db, $kid, $dersId) || !in_array($tur, $turler, true) || !tarihGecerli($tarih)
-            || ($saat !== '' && !saatGecerli($saat))) {
-            mesaj('Ders, sınav türü ve tarih bilgilerini doğru girin.', 'hata');
+        if (!dersGecerli($db, $kid, $dersId) || !tarihGecerli($tarih) || ($saat !== '' && !saatGecerli($saat))) {
+            mesaj('Ders ve tarih bilgilerini doğru girin.', 'hata');
         } else {
             $db->prepare('INSERT INTO sinavlar (kullanici_id, ders_id, tur, tarih, saat, yer) VALUES (?, ?, ?, ?, ?, ?)')
-               ->execute([$kid, $dersId, $tur, $tarih, $saat ?: null, $yer ?: null]);
-            mesaj('Sınav eklendi.');
+               ->execute([$kid, $dersId, 'Quiz', $tarih, $saat ?: null, $yer ?: null]);
+            mesaj('Quiz eklendi.');
         }
-    } elseif ($islem === 'sil') {
+        yonlendir($donemAdresi);
+    }
+
+    if ($islem === 'sil') {
         $db->prepare('DELETE FROM sinavlar WHERE id = ? AND kullanici_id = ?')->execute([(int)($_POST['id'] ?? 0), $kid]);
         mesaj('Sınav silindi.');
+        yonlendir($donemAdresi);
     }
-    yonlendir('sinavlar.php');
+}
+
+// Tablo için her dersin mevcut sınav bilgileri
+$tablo = [];
+foreach ($donemDersleri as $d) {
+    foreach ($anaTurler as $tur) {
+        $tablo[$d['ders_id']][$tur] = sinavBul($db, $kid, $d['ders_id'], $tur);
+    }
 }
 
 $gecmisGoster = isset($_GET['gecmis']);
@@ -38,7 +109,6 @@ $s = $db->prepare(
 );
 $s->execute([$kid]);
 $sinavlar = $s->fetchAll();
-$dersler = kullaniciDersleri($db, $kid);
 
 // Sınavları aylara göre grupla
 $aylar = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -51,26 +121,69 @@ foreach ($sinavlar as $sv) {
 $sayfaBasligi = 'Sınav Takvimi';
 require 'header.php';
 ?>
-<h1>Sınav Takvimi</h1>
+<div class="sayfa-baslik">
+    <h1>Sınav Takvimi</h1>
+    <?php if ($donemler): ?>
+    <form method="get" class="donem-sec">
+        <select name="donem" data-otomatik-gonder>
+            <?php foreach ($donemler as $d): ?>
+                <option <?= $d === $seciliDonem ? 'selected' : '' ?>><?= e($d) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </form>
+    <?php endif; ?>
+</div>
 
 <section class="kart">
-    <h2>Sınav ekle</h2>
-    <?php if (!$dersler): ?>
-        <p class="bos">Sınav eklemek için önce <a href="dersler.php">ders ekleyin</a>.</p>
+    <h2>Derslerin sınav tarihleri</h2>
+    <?php if (!$donemDersleri): ?>
+        <p class="bos">Bu dönem için kayıtlı ders yok. <a href="dersler.php">Ders ekle →</a></p>
     <?php else: ?>
+    <p class="ipucu" style="margin:0 0 1rem">Derslerin otomatik listelendi. Sınav tarihlerini yazıp kaydetmen yeterli. Saat ve yer isteğe bağlı, tarihi silersen sınav da silinir.</p>
+    <form method="post">
+        <?= csrfAlan() ?>
+        <input type="hidden" name="islem" value="toplu">
+        <input type="hidden" name="donem" value="<?= e($seciliDonem) ?>">
+        <div class="sinav-dersler">
+            <?php foreach ($donemDersleri as $d): $did = (int)$d['ders_id']; ?>
+                <div class="sinav-ders">
+                    <div class="sinav-ders-baslik">
+                        <strong><?= e($d['ders_kodu']) ?></strong> <span class="soluk"><?= e($d['ders_adi']) ?></span>
+                    </div>
+                    <div class="sinav-turler">
+                        <?php foreach ($anaTurler as $i => $tur): $m = $tablo[$did][$tur]; ?>
+                            <fieldset class="sinav-tur">
+                                <legend><?= e($tur) ?></legend>
+                                <input type="date" name="sinav[<?= $did ?>][<?= $i ?>][tarih]" value="<?= $m ? e($m['tarih']) : '' ?>" aria-label="<?= e($d['ders_kodu'] . ' ' . $tur) ?> tarihi">
+                                <div class="sinav-tur-alt">
+                                    <input type="time" name="sinav[<?= $did ?>][<?= $i ?>][saat]" value="<?= $m && $m['saat'] ? substr($m['saat'], 0, 5) : '' ?>" aria-label="Saat">
+                                    <input type="text" name="sinav[<?= $did ?>][<?= $i ?>][yer]" value="<?= $m ? e($m['yer']) : '' ?>" placeholder="Yer" maxlength="100" aria-label="Yer">
+                                </div>
+                            </fieldset>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <div class="form-alt">
+            <button type="submit" class="dugme">Sınav Tarihlerini Kaydet</button>
+        </div>
+    </form>
+    <?php endif; ?>
+</section>
+
+<?php if ($donemDersleri): ?>
+<details class="kart">
+    <summary>Quiz ekle</summary>
     <form method="post" class="form form-satir">
         <?= csrfAlan() ?>
         <input type="hidden" name="islem" value="ekle">
+        <input type="hidden" name="donem" value="<?= e($seciliDonem) ?>">
         <label>Ders
             <select name="ders_id" required>
-                <?php foreach ($dersler as $d): ?>
-                    <option value="<?= (int)$d['id'] ?>"><?= e($d['ders_kodu'] . ' - ' . $d['ders_adi']) ?></option>
+                <?php foreach ($donemDersleri as $d): ?>
+                    <option value="<?= (int)$d['ders_id'] ?>"><?= e($d['ders_kodu'] . ' - ' . $d['ders_adi']) ?></option>
                 <?php endforeach; ?>
-            </select>
-        </label>
-        <label>Tür
-            <select name="tur">
-                <?php foreach ($turler as $t): ?><option><?= e($t) ?></option><?php endforeach; ?>
             </select>
         </label>
         <label>Tarih <input type="date" name="tarih" required></label>
@@ -78,13 +191,13 @@ require 'header.php';
         <label>Yer <input type="text" name="yer" maxlength="100" placeholder="A-201"></label>
         <button type="submit" class="dugme">Ekle</button>
     </form>
-    <?php endif; ?>
-</section>
+</details>
+<?php endif; ?>
 
 <section class="kart">
     <div class="kart-baslik">
         <h2><?= $gecmisGoster ? 'Tüm sınavlar' : 'Yaklaşan sınavlar' ?></h2>
-        <a href="sinavlar.php<?= $gecmisGoster ? '' : '?gecmis=1' ?>"><?= $gecmisGoster ? 'Sadece yaklaşanlar' : 'Geçmişi de göster' ?></a>
+        <a href="sinavlar.php?donem=<?= urlencode($seciliDonem) ?><?= $gecmisGoster ? '' : '&gecmis=1' ?>"><?= $gecmisGoster ? 'Sadece yaklaşanlar' : 'Geçmişi de göster' ?></a>
     </div>
     <?php if (!$sinavlar): ?>
         <p class="bos">Gösterilecek sınav yok.</p>
@@ -108,6 +221,7 @@ require 'header.php';
                     <form method="post" data-onay="Bu sınav silinsin mi?">
                         <?= csrfAlan() ?>
                         <input type="hidden" name="islem" value="sil">
+                        <input type="hidden" name="donem" value="<?= e($seciliDonem) ?>">
                         <input type="hidden" name="id" value="<?= (int)$sv['id'] ?>">
                         <button type="submit" class="dugme dugme-kucuk dugme-tehlike">Sil</button>
                     </form>

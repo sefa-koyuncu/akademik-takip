@@ -237,6 +237,17 @@ input:disabled { background: var(--girdi-pasif); color: var(--soluk); }
 .sil-x { background: none; border: none; color: var(--soluk); font-size: 1.1rem; cursor: pointer; line-height: 1; padding: 0 .2rem; }
 .sil-x:hover { color: var(--kirmizi); }
 
+/* Sınav takvimi: ders bazlı tarih girişi */
+.sinav-dersler { display: flex; flex-direction: column; gap: .75rem; }
+.sinav-ders { border: 1px solid var(--cizgi); border-radius: 8px; padding: .75rem; background: var(--kart-ikincil); }
+.sinav-ders-baslik { margin-bottom: .5rem; }
+.sinav-turler { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+.sinav-tur { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+.sinav-tur legend { font-size: .8rem; font-weight: 700; color: var(--soluk); text-transform: uppercase; letter-spacing: .03em; margin-bottom: .3rem; padding: 0; }
+.sinav-tur-alt { display: grid; grid-template-columns: 110px 1fr; gap: .35rem; }
+.sinav-tur input { padding: .4rem .5rem; font-size: .9rem; }
+.tur-etiket { display: inline-block; font-size: .75rem; font-weight: 600; padding: .05rem .45rem; border-radius: 6px; background: var(--ana-yumusak); color: var(--ana); margin-right: .35rem; vertical-align: 1px; }
+
 /* Ödev öncelikleri (renk tek başına kullanılmaz, yazı da var) */
 .oncelik { display: inline-block; font-size: .75rem; font-weight: 700; padding: .05rem .45rem; border-radius: 6px; margin-right: .35rem; vertical-align: 1px; }
 .oncelik-yuksek { background: var(--harf-kotu-arka); color: var(--harf-kotu-metin); }
@@ -277,6 +288,7 @@ input:disabled { background: var(--girdi-pasif); color: var(--soluk); }
 /* Mobil */
 @media (max-width: 900px) {
     .hafta { grid-template-columns: 1fr; }
+    .sinav-turler { grid-template-columns: 1fr; }
     .gun { min-height: 0; }
 }
 @media (max-width: 760px) {

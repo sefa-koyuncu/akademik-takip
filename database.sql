@@ -51,7 +51,8 @@ CREATE TABLE odevler (
   id             INT AUTO_INCREMENT PRIMARY KEY,
   kullanici_id   INT NOT NULL,
   ders_id        INT NULL,
-  baslik         VARCHAR(150) NOT NULL,
+  tur            VARCHAR(20) NOT NULL DEFAULT 'Ödev',  -- Ödev, Proje, Rapor, Sunum, Diğer
+  baslik         VARCHAR(150) NULL,                    -- boşsa ders ve türden ad üretilir
   aciklama       TEXT NULL,
   teslim_tarihi  DATE NOT NULL,
   oncelik        TINYINT NOT NULL DEFAULT 2,     -- 1: Yüksek, 2: Normal, 3: Düşük

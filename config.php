@@ -95,6 +95,40 @@ function kullaniciDersleri(PDO $db, $kullaniciId)
     return $s->fetchAll();
 }
 
+// Kullanıcının en son dönemdeki dersleri (yoksa tüm dersleri)
+function guncelDonemDersleri(PDO $db, $kullaniciId)
+{
+    $s = $db->prepare('SELECT DISTINCT donem FROM ogrenci_dersler WHERE kullanici_id = ?');
+    $s->execute([$kullaniciId]);
+    $donemler = $s->fetchAll(PDO::FETCH_COLUMN);
+    if (!$donemler) {
+        return [];
+    }
+    usort($donemler, function ($a, $b) { return donemAnahtari($b) - donemAnahtari($a); });
+    $s = $db->prepare(
+        'SELECT d.id, d.ders_kodu, d.ders_adi FROM dersler d
+         JOIN ogrenci_dersler od ON od.ders_id = d.id
+         WHERE od.kullanici_id = ? AND od.donem = ? ORDER BY d.ders_kodu'
+    );
+    $s->execute([$kullaniciId, $donemler[0]]);
+    return $s->fetchAll();
+}
+
+// Ödev / görev türleri (quiz'ler sınav takviminde tutulur)
+const ODEV_TURLERI = ['Ödev', 'Proje', 'Rapor', 'Sunum', 'Diğer'];
+
+// Başlık boş bırakılmışsa ödevin adı ders ve türden üretilir
+function odevAdi(array $o)
+{
+    if (!empty($o['baslik'])) {
+        return $o['baslik'];
+    }
+    if (!empty($o['ders_kodu'])) {
+        return $o['ders_kodu'] . ' ' . ($o['ders_adi'] ?? '') . ' ' . $o['tur'];
+    }
+    return $o['tur'];
+}
+
 // Seçilen dersin kullanıcıya ait olup olmadığını kontrol eder
 function dersGecerli(PDO $db, $kullaniciId, $dersId)
 {

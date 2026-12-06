@@ -33,7 +33,7 @@ $s->execute([$kid]);
 $sinavlar = $s->fetchAll();
 
 $s = $db->prepare(
-    'SELECT o.*, d.ders_kodu, DATEDIFF(o.teslim_tarihi, CURDATE()) AS kalan
+    'SELECT o.*, d.ders_kodu, d.ders_adi, DATEDIFF(o.teslim_tarihi, CURDATE()) AS kalan
      FROM odevler o LEFT JOIN dersler d ON d.id = o.ders_id
      WHERE o.kullanici_id = ? AND o.tamamlandi = 0
      ORDER BY o.teslim_tarihi, o.oncelik LIMIT 6'
@@ -159,8 +159,8 @@ require 'header.php';
                 <?php foreach ($odevler as $o): ?>
                     <li class="<?= $o['kalan'] < 0 ? 'gecikmis' : ($o['kalan'] <= 2 ? 'acil' : '') ?>">
                         <?= oncelikRozeti($o['oncelik']) ?>
-                        <strong><?= e($o['baslik']) ?></strong>
-                        <?php if ($o['ders_kodu']): ?><span class="soluk"><?= e($o['ders_kodu']) ?></span><?php endif; ?>
+                        <strong><?= e(odevAdi($o)) ?></strong>
+                        <?php if ($o['baslik'] && $o['ders_kodu']): ?><span class="soluk"><?= e($o['ders_kodu']) ?> · <?= e($o['tur']) ?></span><?php endif; ?>
                         <span class="rozet"><?= kalanYazi($o['kalan']) ?></span>
                     </li>
                 <?php endforeach; ?>
