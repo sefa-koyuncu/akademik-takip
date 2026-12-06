@@ -37,6 +37,8 @@
     --seri-1: #257de0;
     --seri-2: #f47230;
     --izgara: #eef0f4;
+
+    --sinav-tamam-cerceve: #86efac;
 }
 
 /* Koyu tema */
@@ -72,6 +74,8 @@
     --seri-1: #338ced;
     --seri-2: #e76624;
     --izgara: #2b384c;
+
+    --sinav-tamam-cerceve: #15803d;
 }
 
 * { box-sizing: border-box; }
@@ -247,7 +251,7 @@ input:disabled { background: var(--girdi-pasif); color: var(--soluk); }
 .sinav-tur-baslik { font-size: .8rem; font-weight: 700; color: var(--soluk); text-transform: uppercase; letter-spacing: .03em; margin-bottom: .3rem; }
 .sinav-durum { display: flex; flex-direction: column; justify-content: center; gap: .1rem; min-height: 82px; padding: .5rem .75rem; border-radius: 8px; font-size: .9rem; font-weight: 600; }
 .sinav-durum small { font-weight: 400; }
-.sinav-durum-tamam { background: var(--yesil-arka); color: var(--yesil-metin); border: 1px solid var(--yesil-cerceve); }
+.sinav-durum-tamam { background: var(--harf-iyi-arka); color: var(--yesil-metin); border: 1px solid var(--sinav-tamam-cerceve); }
 .sinav-durum-gereksiz { background: var(--arka); color: var(--soluk); border: 1px dashed var(--cizgi); }
 .sinav-tur-alt { display: grid; grid-template-columns: 110px 1fr; gap: .35rem; }
 .sinav-tur input { padding: .4rem .5rem; font-size: .9rem; }
